@@ -41,16 +41,16 @@ hl.config({
   },
 })
 
--- Keep Steam Big Picture on workspace 1 and games alone on workspace 2 so
--- Big Picture never sits underneath a game swapchain recreation.
+-- Keep Steam Big Picture on workspace 1 (silent so reloads never switch away
+-- from an active game on workspace 2) and games alone on workspace 2.
 hl.window_rule({
   match = { class = "^steam$" },
-  workspace = "1",
+  workspace = "1 silent",
 })
 
 hl.window_rule({
   match = { class = "^steam$", title = "^Steam Big Picture Mode$" },
-  workspace = "1",
+  workspace = "1 silent",
   fullscreen = true,
 })
 
