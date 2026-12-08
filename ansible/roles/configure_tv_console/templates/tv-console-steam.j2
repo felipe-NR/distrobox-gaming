@@ -21,9 +21,10 @@ uid="$(id -u)"
 gid="$(id -g)"
 username="$(id -un)"
 
+tv_runtime_dir="${XDG_RUNTIME_DIR:-/run/user/$uid/tv-console}"
 wayland_display="${WAYLAND_DISPLAY:-}"
-if [[ -z $wayland_display || ! -S "/run/user/$uid/$wayland_display" ]]; then
-  echo "[tv-console-steam] WAYLAND_DISPLAY socket missing: /run/user/$uid/$wayland_display" >&2
+if [[ -z $wayland_display || ! -S "$tv_runtime_dir/$wayland_display" ]]; then
+  echo "[tv-console-steam] WAYLAND_DISPLAY socket missing: $tv_runtime_dir/$wayland_display" >&2
   exit 1
 fi
 
@@ -67,7 +68,7 @@ args=(
   --mount "type=bind,src=/run/user/$uid/pulse/native,dst=/run/user/$uid/pulse/native"
   --mount "type=bind,src=/run/user/$uid/pipewire-0,dst=/run/user/$uid/pipewire-0"
   --mount "type=bind,src=/run/user/$uid/bus,dst=/run/user/$uid/bus"
-  --mount "type=bind,src=/run/user/$uid/$wayland_display,dst=/run/user/$uid/$wayland_display"
+  --mount "type=bind,src=$tv_runtime_dir/$wayland_display,dst=/run/user/$uid/$wayland_display"
   --mount "type=bind,src=/run/dbus/system_bus_socket,dst=/run/dbus/system_bus_socket"
   --mount "type=bind,src=/dev/input,dst=/dev/input"
   --device-cgroup-rule "c 13:* rwm"

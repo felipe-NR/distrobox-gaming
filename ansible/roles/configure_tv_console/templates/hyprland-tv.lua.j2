@@ -3,15 +3,15 @@
 -- import-environment, so seat0's HYPRLAND_INSTANCE_SIGNATURE, WAYLAND_DISPLAY,
 -- and tibia-mouse-hotkeys IPC remain completely untouched.
 
--- Keep the TV output in native 10-bit HDR and disable cm_auto_hdr so swapchain
--- recreations never trigger a mid-game DRM modeset or drop back to sRGB.
+-- Keep the TV output in 10-bit sRGB and switch to HDR automatically when a
+-- fullscreen game presents a real HDR10 swapchain (same proven path as seat0).
 hl.monitor({
   output = "{{ dg_tv_console_tv_output }}",
   mode = "{{ dg_tv_console_tv_mode }}",
   position = "0x0",
   scale = {{ dg_tv_console_tv_scale }},
   bitdepth = {{ dg_tv_console_tv_bitdepth }},
-  cm = "hdr",
+  cm = "srgb",
 })
 
 hl.config({
@@ -27,11 +27,11 @@ hl.config({
     disable_hyprland_logo = true,
     disable_splash_rendering = true,
     disable_scale_notification = true,
-    vrr = 0,
+    vrr = 2,
     focus_on_activate = true,
   },
   render = {
-    cm_auto_hdr = 0,
+    cm_auto_hdr = 1,
   },
   xwayland = {
     force_zero_scaling = true,
@@ -64,7 +64,10 @@ hl.on("window.close", function(window)
   end
 end)
 
--- Launch Steam Big Picture inside the restricted ephemeral tv-console Docker container.
+-- Keep a silent Wayland virtual keyboard registered on seat-tv so Hyprland
+-- advertises WL_SEAT_CAPABILITY_KEYBOARD and sends wl_keyboard.enter to
+-- fullscreen games (e.g. winewayland.drv / RDR2), then launch Steam Big Picture.
 hl.on("hyprland.start", function()
+  hl.exec_cmd("sh -c 'while true; do /usr/bin/wtype -s 600000 \"\" >/dev/null 2>&1 || sleep 1; done'")
   hl.exec_cmd("{{ dg_tv_console_bin_dir }}/tv-console-steam")
 end)

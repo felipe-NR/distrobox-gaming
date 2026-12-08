@@ -18,5 +18,13 @@ if [[ -z $TV_CARD ]]; then
   exit 1
 fi
 
+# Isolate XDG_RUNTIME_DIR and clear DBUS_SESSION_BUS_ADDRESS so Hyprland's
+# exit hook (`systemctl --user stop graphical-session.target`) cannot reach
+# seat0's user bus and log out the desktop session.
+TV_RUNTIME_DIR="/run/user/$(id -u)/tv-console"
+mkdir -p -m 0700 "$TV_RUNTIME_DIR"
+export XDG_RUNTIME_DIR="$TV_RUNTIME_DIR"
+unset DBUS_SESSION_BUS_ADDRESS
+
 export AQ_DRM_DEVICES="$TV_CARD"
 exec /usr/bin/Hyprland --config "{{ dg_tv_console_hypr_dir }}/hyprland.lua"

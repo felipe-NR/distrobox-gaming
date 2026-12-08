@@ -11,7 +11,6 @@ PAMName=login
 Environment=XDG_SEAT={{ dg_tv_console_seat_name }}
 Environment=XDG_SESSION_TYPE=wayland
 Environment=XDG_SESSION_CLASS=user
-Environment=XDG_RUNTIME_DIR=/run/user/{{ dg_tv_console_uid }}
 Environment=LIBSEAT_BACKEND=logind
 ExecStart={{ dg_tv_console_bin_dir }}/tv-console-hyprland
 ExecStopPost=-/usr/bin/docker rm -f {{ dg_tv_console_container_name }}

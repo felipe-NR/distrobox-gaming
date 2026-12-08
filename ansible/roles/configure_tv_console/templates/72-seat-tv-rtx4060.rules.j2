@@ -1,5 +1,5 @@
 # Attach only the dedicated NVIDIA GPU DRM master (card*) to {{ dg_tv_console_seat_name }}.
-# Matches by PCI vendor ID (0x10de) so PCI bus renumbering (e.g. eGPU/OCuLink)
+# Matches the GPU by PCI vendor ID (0x10de) so PCI bus renumbering (e.g. eGPU/OCuLink)
 # never breaks seat assignment or seat0 boot.
-# Keep renderD* and HDMI audio on seat0 so PipeWire and compute stay shared.
+# Keep renderD*, HDMI audio, and all physical input devices on seat0.
 SUBSYSTEM=="drm", KERNEL=="card[0-9]*", ATTRS{vendor}=="{{ dg_tv_console_tv_gpu_vendor }}", TAG+="seat", ENV{ID_SEAT}="{{ dg_tv_console_seat_name }}"
