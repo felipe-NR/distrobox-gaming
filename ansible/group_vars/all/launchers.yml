@@ -88,6 +88,7 @@ dg_emulator_launchers:
     wm_class: vita3k
 
   - name: gaming-steam
+    distrobox_enter: "/usr/bin/env DBX_CONTAINER_MANAGER=docker /usr/bin/distrobox-enter --no-workdir"
     display_name: "Steam (on {{ dg_box_name }})"
     exec: "{{ dg_box_home }}/bin/steam-launch"
     # Do not force GPU env for Steam itself: global LD_LIBRARY_PATH changes can

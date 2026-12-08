@@ -74,3 +74,21 @@ distrobox-enter -n gaming -- sh -lc '$HOME/bin/steam-launch --diagnose'
 
 If Steam is still stuck, confirm the host actually has the system bus + NM:
 `ls -l /run/dbus/system_bus_socket` and `pgrep -a NetworkManager` on the host.
+
+## Container machine ID
+
+The restricted runtime starts without systemd as PID 1. When its image has an
+empty `/etc/machine-id`, Steam logs `Failed to read /etc/machine-id`. The
+`migrate_box` role keeps a box-specific identity under
+`{{ dg_box_home }}/.local/share/distrobox-gaming/machine-id` and restores it
+during rebuilds. To repair the current container without recreating it, run
+`ansible-playbook migrate-gaming-box.yml --tags machine_id` from `ansible/`.
+
+## NVIDIA driver updates
+
+With Steam closed, run `ansible-playbook site.yml --tags nvidia_dummy` and
+`ansible-playbook reset-configs.yml --tags gpu` from `ansible/`. The first
+updates the box's driver dependency packages. The second extracts the 32-bit
+libraries matching the loaded host driver and repairs the links in the box.
+It uses the matching host pacman cache package when available and otherwise
+uses the project cache or the configured Arch package archive.

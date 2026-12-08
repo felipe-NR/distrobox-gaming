@@ -20,6 +20,53 @@
 # binds come back — run `ansible-playbook reset-configs.yml --tags gpu`
 # (or any site.yml run) after restarting the box.
 
+- name: Detect the active NVIDIA driver version
+  ansible.builtin.command: nvidia-smi --query-gpu=driver_version --format=csv,noheader
+  register: _lib32_driver
+  changed_when: false
+
+- name: Refresh the extracted NVIDIA libraries when the host driver changes
+  vars:
+    _driver: "{{ _lib32_driver.stdout_lines | first | trim }}"
+    _package: "lib32-nvidia-utils-{{ _driver }}-1-x86_64.pkg.tar.zst"
+  block:
+    - name: Check the version and architecture of the extracted driver
+      ansible.builtin.shell: |
+        grep -Fxq {{ _driver | quote }} {{ dg_nvidia_lib32_extract_dir | quote }}/.dg-version &&
+        file {{ dg_nvidia_lib32_lib_dir | quote }}/libGLX_nvidia.so.{{ _driver | quote }} | grep -q "ELF 32-bit"
+      register: _lib32_extract
+      changed_when: false
+      failed_when: false
+
+    - name: Extract the matching driver from the package cache or archive
+      when: _lib32_extract.rc != 0
+      ansible.builtin.shell: |
+        set -eu
+        cache={{ dg_nvidia_lib32_cache_dir | quote }}
+        extract={{ dg_nvidia_lib32_extract_dir | quote }}
+        pkg={{ _package | quote }}
+        mkdir -p "$cache" "$(dirname "$extract")"
+        stage=$(mktemp -d "$(dirname "$extract")/.extract.XXXXXX")
+        trap 'rm -rf "$stage"' EXIT
+        archive="/var/cache/pacman/pkg/$pkg"
+        if [ ! -f "$archive" ]; then
+          archive="$cache/$pkg"
+          if [ ! -f "$archive" ]; then
+            curl -fL --retry 2 -o "$stage/$pkg" {{ dg_nvidia_lib32_archive_base_url | quote }}/"$pkg"
+            mv "$stage/$pkg" "$archive"
+          fi
+        fi
+        mkdir "$stage/new"
+        tar -xf "$archive" -C "$stage/new"
+        file "$stage/new/usr/lib32/libGLX_nvidia.so.{{ _driver }}" | grep -q "ELF 32-bit"
+        printf '%s\n' {{ _driver | quote }} > "$stage/new/.dg-version"
+        if [ -d "$extract" ]; then
+          mv -T --exchange "$stage/new" "$extract"
+        else
+          mv -T "$stage/new" "$extract"
+        fi
+      changed_when: true
+
 - name: Check whether /usr/lib32 NVIDIA libs are 64-bit impostors
   # Two probes, both must pass: (a) the GLX driver resolves to 32-bit
   # ELF, and (b) NO nvidia/cuda bind mounts sit on /usr/lib32. Probe

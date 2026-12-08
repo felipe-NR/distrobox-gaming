@@ -1,7 +1,7 @@
 {% from 'ogm-desktop-entry.j2' import ogm_metadata with context -%}
 [Desktop Entry]
 Name={{ launcher.display_name }}
-Exec=/usr/bin/distrobox-enter -n {{ dg_box_name }} -- {{ launcher.gpu_env | default(dg_gpu_env) }} {{ launcher.exec }}
+Exec={{ launcher.distrobox_enter | default('/usr/bin/distrobox-enter') }} -n {{ dg_box_name }} -- {{ launcher.gpu_env | default(dg_gpu_env) }} {{ launcher.exec }}
 Terminal=false
 Type=Application
 Icon={{ launcher.icon }}

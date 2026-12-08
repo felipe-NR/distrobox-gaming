@@ -29,6 +29,45 @@
     DG_BOX_FUSE: "{{ '1' if dg_box_fuse | bool else '0' }}"
   when: _dg_box_privileged.stdout == 'true' or (dg_box_recreate | bool)
 
+- name: Persist a private machine ID for the restricted container
+  ansible.builtin.shell: |
+    set -eu
+    state={{ dg_box_home | quote }}/.local/share/distrobox-gaming
+    box={{ dg_box_name | quote }}
+    mkdir -p "$state"
+    exec 9>"$state/machine-id.lock"
+    flock 9
+    current=$(docker exec "$box" cat /etc/machine-id)
+    host_id=$(cat /etc/machine-id)
+    valid_id() {
+      printf '%s\n' "$1" | grep -Eq '^[0-9a-f]{32}$' &&
+        [ "$1" != 00000000000000000000000000000000 ] && [ "$1" != "$host_id" ]
+    }
+    if [ ! -e "$state/machine-id" ]; then
+      id=$current
+      if ! valid_id "$id"; then id=$(systemd-id128 new); fi
+      tmp=$(mktemp "$state/.machine-id.XXXXXX")
+      trap 'rm -f "$tmp"' EXIT
+      printf '%s\n' "$id" > "$tmp"
+      mv "$tmp" "$state/machine-id"
+      echo initialized
+    fi
+    id=$(cat "$state/machine-id")
+    valid_id "$id" || { echo "Invalid saved container machine ID" >&2; exit 1; }
+    if [ "$id" != "$current" ]; then
+      printf '%s\n' "$id" | docker exec -i "$box" sh -ec '
+        tmp=$(mktemp /etc/.machine-id.XXXXXX)
+        trap "rm -f -- \"$tmp\"" EXIT
+        cat > "$tmp"
+        chmod 0444 "$tmp"
+        mv -T "$tmp" /etc/machine-id
+      '
+      echo installed
+    fi
+  register: _dg_box_machine_id
+  changed_when: "_dg_box_machine_id.stdout | length > 0"
+  tags: [machine_id]
+
 - name: Verify restricted gaming container mounts
   ansible.builtin.command:
     argv:
