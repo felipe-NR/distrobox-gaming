@@ -1,0 +1,7 @@
+---
+- name: Configure Hyprland/Omarchy TV gaming isolation
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  roles:
+    - configure_tv_isolation

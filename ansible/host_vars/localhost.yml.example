@@ -265,3 +265,11 @@
 
 # Private shared-memory ceiling for Steam and Wine (takes effect on box recreation).
 # dg_box_shm_size: 4g
+
+# Opt-in Hyprland/Omarchy TV gaming isolation (configure-tv-isolation.yml; see docs/tv-isolation.md).
+# dg_tv_isolation_tv_monitor: "HDMI-A-2"
+# dg_tv_isolation_desk_monitor: "HDMI-A-3"
+# dg_tv_isolation_locked_desk_pos: "2400x0"
+# dg_tv_isolation_unlocked_desk_pos: "1920x0"
+# dg_tv_isolation_bigpicture_ws: "21"
+# dg_tv_isolation_game_ws: "22"

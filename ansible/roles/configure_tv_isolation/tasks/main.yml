@@ -1,0 +1,41 @@
+---
+- name: Ensure host bin and Hyprland config directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ dg_tv_isolation_bin_dir }}"
+    - "{{ dg_tv_isolation_hypr_dir }}"
+
+- name: Install omarchy-tv-isolation helper script
+  ansible.builtin.template:
+    src: omarchy-tv-isolation.j2
+    dest: "{{ dg_tv_isolation_script }}"
+    mode: "0755"
+
+- name: Install Hyprland TV gaming isolation module
+  ansible.builtin.template:
+    src: tv_gaming_isolation.lua.j2
+    dest: "{{ dg_tv_isolation_lua_module }}"
+    mode: "0644"
+  notify: Reload Hyprland
+
+- name: Require tv_gaming_isolation module from hyprland.lua
+  ansible.builtin.lineinfile:
+    path: "{{ dg_tv_isolation_hypr_dir }}/hyprland.lua"
+    line: 'require("hypr.tv_gaming_isolation")'
+    state: present
+  notify: Reload Hyprland
+
+- name: Register TV isolation keybindings in bindings.lua
+  ansible.builtin.lineinfile:
+    path: "{{ dg_tv_isolation_hypr_dir }}/bindings.lua"
+    regexp: '^o\.bind\("{{ item.key | regex_escape }}",'
+    line: 'o.bind("{{ item.key }}", "{{ item.label }}", "{{ dg_tv_isolation_script }} {{ item.cmd }}")'
+    state: present
+  loop:
+    - { key: "{{ dg_tv_isolation_bind_focus_desk }}", label: "Focus ASUS (rescue mouse & keyboard)", cmd: "focus-desk" }
+    - { key: "{{ dg_tv_isolation_bind_focus_tv }}", label: "Focus Hisense TV", cmd: "focus-tv" }
+    - { key: "{{ dg_tv_isolation_bind_toggle_barrier }}", label: "Toggle TV mouse barrier", cmd: "toggle-barrier" }
+  notify: Reload Hyprland

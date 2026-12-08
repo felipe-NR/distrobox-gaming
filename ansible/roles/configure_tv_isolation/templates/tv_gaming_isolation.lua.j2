@@ -1,0 +1,68 @@
+-- Keep Steam (including Big Picture) and Steam games on the TV monitor
+-- without stealing keyboard/mouse focus from the desk monitor.
+
+local tv_monitor = "{{ dg_tv_isolation_tv_monitor }}"
+local desk_monitor = "{{ dg_tv_isolation_desk_monitor }}"
+local tv_bigpicture_ws = "{{ dg_tv_isolation_bigpicture_ws }}"
+local tv_game_ws = "{{ dg_tv_isolation_game_ws }}"
+
+-- Prevent background games, Steam, or Rockstar Launcher helpers from stealing
+-- keyboard focus away from the desk monitor via XDG/XWayland activation.
+hl.config({
+  misc = {
+    focus_on_activate = false,
+  },
+})
+
+hl.workspace_rule({ workspace = tv_bigpicture_ws, monitor = tv_monitor })
+hl.workspace_rule({ workspace = tv_game_ws, monitor = tv_monitor })
+
+-- General Steam windows stay on the TV without stealing desk focus.
+o.window("steam", {
+  workspace = tv_bigpicture_ws .. " silent",
+  focus_on_activate = false,
+  no_follow_mouse = true,
+})
+
+-- Steam Big Picture stays tiled + fullscreen on workspace {{ dg_tv_isolation_bigpicture_ws }} so it never
+-- collapses to a tiny 640x400 floating window when a game opens or closes.
+o.window({ class = "steam", title = "^Steam Big Picture Mode$" }, {
+  workspace = tv_bigpicture_ws .. " silent",
+  tile = true,
+  fullscreen = true,
+  focus_on_activate = false,
+  no_follow_mouse = true,
+})
+
+-- Steam games stay on workspace {{ dg_tv_isolation_game_ws }} silently so launcher sub-windows
+-- never yank focus from the desk monitor.
+o.window("^steam_app_\\d+$", {
+  workspace = tv_game_ws .. " silent",
+  focus_on_activate = false,
+  no_follow_mouse = true,
+})
+
+o.window({ tag = "steam-game" }, {
+  workspace = tv_game_ws .. " silent",
+  focus_on_activate = false,
+  no_follow_mouse = true,
+})
+
+local function is_steam_game(window)
+  local class = window.class or ""
+  return class:match("^steam_app_%d+$") ~= nil or o.has_tag(window, "steam-game")
+end
+
+-- When a Steam game closes, bring Big Picture back on the TV without pulling
+-- focus away from the desk monitor.
+hl.on("window.close", function(window)
+  if not is_steam_game(window) then
+    return
+  end
+  local focused_mon = hl.get_focused_monitor and hl.get_focused_monitor() or nil
+  local was_on_desk = focused_mon and focused_mon.name == desk_monitor
+  hl.dispatch(hl.dsp.focus({ workspace = tv_bigpicture_ws }))
+  if was_on_desk then
+    hl.dispatch(hl.dsp.focus({ monitor = desk_monitor }))
+  end
+end)

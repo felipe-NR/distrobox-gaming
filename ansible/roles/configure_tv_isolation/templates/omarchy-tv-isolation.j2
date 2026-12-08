@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+TV_MONITOR="{{ dg_tv_isolation_tv_monitor }}"
+DESK_MONITOR="{{ dg_tv_isolation_desk_monitor }}"
+TV_MODE="{{ dg_tv_isolation_tv_mode }}"
+TV_SCALE="{{ dg_tv_isolation_tv_scale }}"
+TV_BITDEPTH="{{ dg_tv_isolation_tv_bitdepth }}"
+LOCKED_DESK_POS="{{ dg_tv_isolation_locked_desk_pos }}"
+UNLOCKED_DESK_POS="{{ dg_tv_isolation_unlocked_desk_pos }}"
+TV_POS="{{ dg_tv_isolation_tv_pos }}"
+
+notify() {
+  if command -v notify-send >/dev/null 2>&1; then
+    notify-send -a "TV Isolation" -t 2500 "$1" "$2" || true
+  fi
+}
+
+monitor_center() {
+  local name="$1"
+  hyprctl monitors -j | jq -r --arg name "$name" '
+    .[] | select(.name == $name)
+    | [
+        (.x + ((.width / .scale) / 2 | floor)),
+        (.y + ((.height / .scale) / 2 | floor))
+      ]
+    | "\(.[0]) \(.[1])"
+  '
+}
+
+focus_monitor() {
+  local name="$1"
+  local coords cx cy
+  coords=$(monitor_center "$name")
+  if [[ -z $coords ]]; then
+    echo "Monitor not found: $name" >&2
+    exit 1
+  fi
+  read -r cx cy <<<"$coords"
+  hyprctl eval "hl.dispatch(hl.dsp.focus({ monitor = \"$name\" })) hl.dispatch(hl.dsp.cursor.move({ x = $cx, y = $cy }))" >/dev/null
+}
+
+is_locked() {
+  hyprctl monitors -j | jq -e --arg tv "$TV_MONITOR" --arg desk "$DESK_MONITOR" '
+    (map(select(.name == $tv))[0]) as $t
+    | (map(select(.name == $desk))[0]) as $d
+    | ($t != null and $d != null)
+    | ($d.x > ($t.x + ($t.width / $t.scale | floor)))
+  ' >/dev/null
+}
+
+case "${1:-status}" in
+  focus-desk)
+    focus_monitor "$DESK_MONITOR"
+    ;;
+  focus-tv)
+    focus_monitor "$TV_MONITOR"
+    ;;
+  lock)
+    omarchy-hyprland-monitor-layout "${TV_MONITOR}=${TV_POS}" "${DESK_MONITOR}=${LOCKED_DESK_POS}"
+    hyprctl eval "hl.monitor({ output = \"${TV_MONITOR}\", mode = \"${TV_MODE}\", position = \"${TV_POS}\", scale = ${TV_SCALE}, bitdepth = ${TV_BITDEPTH}, cm = \"srgb\" })" >/dev/null
+    focus_monitor "$DESK_MONITOR"
+    notify "TV isolada" "Mouse travado por monitor ({{ dg_tv_isolation_bind_focus_desk }} volta ao ASUS)"
+    ;;
+  unlock)
+    omarchy-hyprland-monitor-layout "${TV_MONITOR}=${TV_POS}" "${DESK_MONITOR}=${UNLOCKED_DESK_POS}"
+    hyprctl eval "hl.monitor({ output = \"${TV_MONITOR}\", mode = \"${TV_MODE}\", position = \"${TV_POS}\", scale = ${TV_SCALE}, bitdepth = ${TV_BITDEPTH}, cm = \"srgb\" })" >/dev/null
+    focus_monitor "$DESK_MONITOR"
+    notify "TV liberada" "Borda entre ASUS e Hisense restaurada"
+    ;;
+  toggle-barrier)
+    if is_locked; then
+      exec "$0" unlock
+    else
+      exec "$0" lock
+    fi
+    ;;
+  status)
+    if is_locked; then
+      echo "locked"
+    else
+      echo "unlocked"
+    fi
+    hyprctl monitors -j | jq -r '.[] | "\(.name): \(.x)x\(.y) (\(.width)x\(.height) @ scale \(.scale)) focused=\(.focused)"'
+    ;;
+  *)
+    echo "Usage: $0 {focus-desk|focus-tv|lock|unlock|toggle-barrier|status}" >&2
+    exit 1
+    ;;
+esac

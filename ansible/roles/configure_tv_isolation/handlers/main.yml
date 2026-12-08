@@ -1,0 +1,5 @@
+---
+- name: Reload Hyprland
+  ansible.builtin.command: hyprctl reload
+  changed_when: false
+  failed_when: false

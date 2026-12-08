@@ -1,0 +1,22 @@
+---
+# Opt-in Hyprland/Omarchy TV vs desk isolation (see docs/tv-isolation.md).
+dg_tv_isolation_hypr_dir: "{{ lookup('env', 'HOME') }}/.config/hypr"
+dg_tv_isolation_bin_dir: "{{ lookup('env', 'HOME') }}/.local/bin"
+dg_tv_isolation_script: "{{ dg_tv_isolation_bin_dir }}/omarchy-tv-isolation"
+dg_tv_isolation_lua_module: "{{ dg_tv_isolation_hypr_dir }}/tv_gaming_isolation.lua"
+
+dg_tv_isolation_tv_monitor: "HDMI-A-2"
+dg_tv_isolation_desk_monitor: "HDMI-A-3"
+dg_tv_isolation_tv_mode: "3840x2160@120"
+dg_tv_isolation_tv_scale: 2
+dg_tv_isolation_tv_bitdepth: 10
+dg_tv_isolation_tv_pos: "0x0"
+dg_tv_isolation_locked_desk_pos: "2400x0"
+dg_tv_isolation_unlocked_desk_pos: "1920x0"
+
+dg_tv_isolation_bigpicture_ws: "21"
+dg_tv_isolation_game_ws: "22"
+
+dg_tv_isolation_bind_focus_desk: "SUPER + F12"
+dg_tv_isolation_bind_focus_tv: "SUPER + SHIFT + F12"
+dg_tv_isolation_bind_toggle_barrier: "SUPER + F11"
