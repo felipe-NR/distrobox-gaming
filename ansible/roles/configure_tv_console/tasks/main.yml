@@ -20,10 +20,16 @@
     dest: "{{ dg_tv_console_hypr_dir }}/hyprland.lua"
     mode: "0644"
 
-- name: Remove legacy uinput dummy keyboard helper (replaced by Wayland wtype virtual keyboard)
+- name: Remove legacy uinput dummy keyboard helper (replaced by Wayland virtual input helper)
   ansible.builtin.file:
     path: "{{ dg_tv_console_bin_dir }}/tv-console-dummy-keyboard"
     state: absent
+
+- name: Install tv-console-virtual-input Wayland virtual keyboard and pointer helper
+  ansible.builtin.template:
+    src: tv-console-virtual-input.j2
+    dest: "{{ dg_tv_console_bin_dir }}/tv-console-virtual-input"
+    mode: "0755"
 
 - name: Install tv-console-hyprland dynamic DRM launcher
   ansible.builtin.template:

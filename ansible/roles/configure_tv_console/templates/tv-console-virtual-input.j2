@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""Hold silent Wayland virtual keyboard + virtual pointer on seat-tv.
+
+Why both devices are required:
+- WL_SEAT_CAPABILITY_KEYBOARD makes Hyprland send wl_keyboard.enter to
+  fullscreen Wayland games (e.g. winewayland.drv / RDR2), required for
+  exclusive Fullscreen and real HDR10 calibration.
+- WL_SEAT_CAPABILITY_POINTER gives winewayland.drv a non-NULL wl_pointer so
+  wp_pointer_warp_v1.warp_pointer never aborts libwayland-client with
+  "null value passed for arg 1".
+
+Neither device emits any events, and both are strictly scoped to seat-tv's
+isolated Wayland socket.
+"""
+
+import os
+import select
+import signal
+import socket
+import struct
+import sys
+import time
+
+# Minimal valid XKB v1 keymap so Hyprland initializes the virtual keyboard
+# fully and delivers wl_keyboard.keymap + wl_keyboard.enter to Wayland clients.
+MINIMAL_XKB_KEYMAP = b"""xkb_keymap {
+  xkb_keycodes "evdev" {
+    minimum = 8;
+    maximum = 255;
+    <ESC> = 9;
+  };
+  xkb_types "complete" {
+    type "ONE_LEVEL" {
+      modifiers = none;
+      level_name[Level1] = "Any";
+    };
+  };
+  xkb_compatibility "complete" {};
+  xkb_symbols "pc" {
+    key <ESC> { [ Escape ] };
+  };
+};\0"""
+
+
+def pack_msg(obj_id: int, opcode: int, payload: bytes = b"") -> bytes:
+    size = 8 + len(payload)
+    return struct.pack("<II", obj_id, (size << 16) | opcode) + payload
+
+
+def pack_str(s: str) -> bytes:
+    raw = s.encode("utf-8") + b"\0"
+    pad = (-len(raw)) % 4
+    return struct.pack("<I", len(raw)) + raw + (b"\0" * pad)
+
+
+def bind_global(name: int, interface: str, version: int, new_id: int) -> bytes:
+    payload = (
+        struct.pack("<I", name)
+        + pack_str(interface)
+        + struct.pack("<II", version, new_id)
+    )
+    return pack_msg(2, 0, payload)
+
+
+def connect_wayland() -> socket.socket:
+    runtime_dir = os.environ.get("XDG_RUNTIME_DIR", "")
+    display = os.environ.get("WAYLAND_DISPLAY", "")
+    if not runtime_dir or not display:
+        raise RuntimeError("XDG_RUNTIME_DIR or WAYLAND_DISPLAY not set")
+    sock_path = os.path.join(runtime_dir, display)
+    for _ in range(50):
+        if os.path.exists(sock_path):
+            sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            sock.connect(sock_path)
+            return sock
+        time.sleep(0.1)
+    raise RuntimeError(f"Wayland socket not found: {sock_path}")
+
+
+def main() -> int:
+    running = True
+
+    def handle_signal(_signum, _frame):
+        nonlocal running
+        running = False
+
+    signal.signal(signal.SIGTERM, handle_signal)
+    signal.signal(signal.SIGINT, handle_signal)
+
+    sock = connect_wayland()
+    # wl_display.get_registry(2) + wl_display.sync(3)
+    sock.sendall(
+        pack_msg(1, 1, struct.pack("<I", 2))
+        + pack_msg(1, 0, struct.pack("<I", 3))
+    )
+
+    globals_map: dict[str, tuple[int, int]] = {}
+    buf = b""
+    synced = False
+    while not synced and running:
+        chunk = sock.recv(4096)
+        if not chunk:
+            return 1
+        buf += chunk
+        while len(buf) >= 8:
+            obj_id, sz_op = struct.unpack("<II", buf[:8])
+            size, opcode = sz_op >> 16, sz_op & 0xFFFF
+            if len(buf) < size:
+                break
+            payload = buf[8:size]
+            buf = buf[size:]
+            if obj_id == 1 and opcode == 0:
+                target, code, slen = struct.unpack("<III", payload[:12])
+                msg = payload[12 : 12 + slen - 1].decode("utf-8", "replace")
+                print(
+                    f"[tv-console-virtual-input] wl_display error obj={target} code={code}: {msg}",
+                    file=sys.stderr,
+                )
+                return 1
+            if obj_id == 2 and opcode == 0:
+                name, slen = struct.unpack("<II", payload[:8])
+                iface = payload[8 : 8 + slen - 1].decode("utf-8", "replace")
+                ver_off = 8 + ((slen + 3) & ~3)
+                ver = struct.unpack("<I", payload[ver_off : ver_off + 4])[0]
+                globals_map[iface] = (name, ver)
+            elif obj_id == 3 and opcode == 0:
+                synced = True
+
+    required = (
+        "wl_seat",
+        "zwp_virtual_keyboard_manager_v1",
+        "zwlr_virtual_pointer_manager_v1",
+    )
+    missing = [iface for iface in required if iface not in globals_map]
+    if missing:
+        print(
+            f"[tv-console-virtual-input] Missing Wayland globals: {', '.join(missing)}",
+            file=sys.stderr,
+        )
+        return 1
+
+    seat_name, seat_ver = globals_map["wl_seat"]
+    kbd_name, kbd_ver = globals_map["zwp_virtual_keyboard_manager_v1"]
+    ptr_name, ptr_ver = globals_map["zwlr_virtual_pointer_manager_v1"]
+
+    requests = (
+        bind_global(seat_name, "wl_seat", min(seat_ver, 7), 4)
+        + bind_global(kbd_name, "zwp_virtual_keyboard_manager_v1", min(kbd_ver, 1), 5)
+        + bind_global(ptr_name, "zwlr_virtual_pointer_manager_v1", min(ptr_ver, 2), 6)
+        # zwp_virtual_keyboard_manager_v1.create_virtual_keyboard(seat=4, id=7)
+        + pack_msg(5, 0, struct.pack("<II", 4, 7))
+        # zwlr_virtual_pointer_manager_v1.create_virtual_pointer(seat=4, id=8)
+        + pack_msg(6, 0, struct.pack("<II", 4, 8))
+    )
+    sock.sendall(requests)
+
+    # zwp_virtual_keyboard_v1.keymap(format=1 [xkb_v1], fd=memfd, size)
+    fd = os.memfd_create("tv-console-keymap")
+    try:
+        os.write(fd, MINIMAL_XKB_KEYMAP)
+        os.lseek(fd, 0, os.SEEK_SET)
+        keymap_msg = pack_msg(7, 0, struct.pack("<II", 1, len(MINIMAL_XKB_KEYMAP)))
+        sock.sendmsg(
+            [keymap_msg],
+            [(socket.SOL_SOCKET, socket.SCM_RIGHTS, struct.pack("i", fd))],
+        )
+    finally:
+        os.close(fd)
+
+    # wl_display.sync(9)
+    sock.sendall(pack_msg(1, 0, struct.pack("<I", 9)))
+
+    while running:
+        readable, _, _ = select.select([sock], [], [], 1.0)
+        if not readable:
+            continue
+        chunk = sock.recv(4096)
+        if not chunk:
+            break
+        buf += chunk
+        while len(buf) >= 8:
+            obj_id, sz_op = struct.unpack("<II", buf[:8])
+            size, opcode = sz_op >> 16, sz_op & 0xFFFF
+            if len(buf) < size:
+                break
+            payload = buf[8:size]
+            buf = buf[size:]
+            if obj_id == 1 and opcode == 0:
+                target, code, slen = struct.unpack("<III", payload[:12])
+                msg = payload[12 : 12 + slen - 1].decode("utf-8", "replace")
+                print(
+                    f"[tv-console-virtual-input] wl_display error obj={target} code={code}: {msg}",
+                    file=sys.stderr,
+                )
+                return 1
+
+    sock.close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

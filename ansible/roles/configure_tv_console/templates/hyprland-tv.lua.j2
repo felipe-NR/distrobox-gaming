@@ -60,17 +60,25 @@ hl.window_rule({
   fullscreen = true,
 })
 
-hl.on("window.close", function(window)
+-- Return to Steam Big Picture on workspace 1 only when workspace 2 has no
+-- remaining windows (avoids yanking focus away from a game when a companion
+-- launcher such as Rockstar Games Launcher closes its splash window).
+hl.on("window.destroy", function(window)
   local class = window.class or ""
   if class:match("^steam_app_%d+$") then
-    hl.dispatch(hl.dsp.focus({ workspace = "1" }))
+    local remaining = hl.get_workspace_windows("2")
+    if not remaining or #remaining == 0 then
+      hl.dispatch(hl.dsp.focus({ workspace = "1" }))
+    end
   end
 end)
 
--- Keep a silent Wayland virtual keyboard registered on seat-tv so Hyprland
--- advertises WL_SEAT_CAPABILITY_KEYBOARD and sends wl_keyboard.enter to
--- fullscreen games (e.g. winewayland.drv / RDR2), then launch Steam Big Picture.
+-- Keep silent Wayland virtual keyboard + virtual pointer registered on seat-tv
+-- so Hyprland advertises WL_SEAT_CAPABILITY_KEYBOARD and
+-- WL_SEAT_CAPABILITY_POINTER (required for winewayland.drv / RDR2 to hold
+-- exclusive Fullscreen/HDR10 and never abort on wp_pointer_warp_v1 with a NULL
+-- wl_pointer), then launch Steam Big Picture.
 hl.on("hyprland.start", function()
-  hl.exec_cmd("sh -c 'while true; do /usr/bin/wtype -s 600000 \"\" >/dev/null 2>&1 || sleep 1; done'")
+  hl.exec_cmd("{{ dg_tv_console_bin_dir }}/tv-console-virtual-input")
   hl.exec_cmd("{{ dg_tv_console_bin_dir }}/tv-console-steam")
 end)
