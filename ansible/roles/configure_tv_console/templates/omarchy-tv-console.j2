@@ -6,11 +6,16 @@ SEAT="{{ dg_tv_console_seat_name }}"
 TV_CONTAINER="{{ dg_tv_console_container_name }}"
 
 run_root() {
+  local reason="$1"
+  shift
   if [[ $EUID -eq 0 ]]; then
     "$@"
   elif [[ -t 0 ]]; then
     sudo "$@"
   else
+    if command -v omarchy-shell >/dev/null 2>&1; then
+      omarchy-shell -q omarchy.polkit expect "$*" "$reason" >/dev/null 2>&1 || true
+    fi
     pkexec "$@"
   fi
 }
@@ -21,11 +26,11 @@ case "${1:-status}" in
       echo "Seat $SEAT is not active yet. Apply udev rules and restart your Hyprland session first." >&2
       exit 1
     fi
-    run_root systemctl start "$SERVICE"
+    run_root "Start TV Console mode on Hisense ($SEAT)" systemctl start "$SERVICE"
     ;;
   stop)
     docker rm -f "$TV_CONTAINER" >/dev/null 2>&1 || true
-    run_root systemctl stop "$SERVICE"
+    run_root "Stop TV Console mode on Hisense ($SEAT)" systemctl stop "$SERVICE"
     ;;
   status)
     echo "=== SEATS ==="

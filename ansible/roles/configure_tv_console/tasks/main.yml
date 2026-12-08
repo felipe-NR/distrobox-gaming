@@ -65,3 +65,29 @@
     name: "{{ dg_tv_console_service_name }}"
     enabled: false
     daemon_reload: true
+
+- name: Ensure Omarchy menu extensions directory exists
+  when: dg_tv_console_manage_omarchy_menu | bool
+  ansible.builtin.file:
+    path: "{{ dg_tv_console_omarchy_extensions_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Ensure Omarchy menu extension file exists
+  when: dg_tv_console_manage_omarchy_menu | bool
+  ansible.builtin.copy:
+    dest: "{{ dg_tv_console_omarchy_menu_path }}"
+    content: "{\n}\n"
+    force: false
+    mode: "0644"
+
+- name: Register TV Console start and stop shortcuts in Omarchy menu
+  when: dg_tv_console_manage_omarchy_menu | bool
+  ansible.builtin.blockinfile:
+    path: "{{ dg_tv_console_omarchy_menu_path }}"
+    marker: "  // {mark} ANSIBLE MANAGED BLOCK: tv-console"
+    insertbefore: '^}\s*$'
+    block: |
+      "tv_console": {"icon":"󰊗","label":"TV Console","aliases":["tv","tv-console"],"description":"Steam Big Picture on Hisense ({{ dg_tv_console_seat_name }})","checked":"systemctl is-active --quiet {{ dg_tv_console_service_name }}"},
+      "tv_console.start": {"icon":"󰐊","label":"Start TV Console","description":"Start Steam Big Picture on Hisense ({{ dg_tv_console_seat_name }})","action":"{{ dg_tv_console_bin_dir }}/omarchy-tv-console start","checked":"systemctl is-active --quiet {{ dg_tv_console_service_name }}"},
+      "tv_console.stop": {"icon":"󰓛","label":"Stop TV Console","description":"Stop TV Console session on Hisense ({{ dg_tv_console_seat_name }})","action":"{{ dg_tv_console_bin_dir }}/omarchy-tv-console stop"},

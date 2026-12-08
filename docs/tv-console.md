@@ -27,6 +27,8 @@ loginctl list-seats   # should list seat0 and seat-tv
 
 ## Usage (On Demand)
 
+From the Omarchy menu (`Super+Alt+Space` -> **TV Console** -> **Start TV Console** / **Stop TV Console**, registered in `~/.config/omarchy/extensions/omarchy-menu.jsonc`), or from a terminal:
+
 ```sh
 omarchy-tv-console start    # starts seat-tv Hyprland + tv-console Steam Big Picture on Hisense
 omarchy-tv-console status   # shows seats, systemd service, and tv-console container state

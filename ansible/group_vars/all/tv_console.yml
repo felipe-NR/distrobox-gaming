@@ -29,3 +29,8 @@ dg_tv_console_nvidia_enabled: true
 dg_tv_console_udev_rule_path: "/etc/udev/rules.d/72-seat-tv-rtx4060.rules"
 dg_tv_console_service_name: "tv-console.service"
 dg_tv_console_service_path: "/etc/systemd/system/{{ dg_tv_console_service_name }}"
+
+# Omarchy menu integration (~/.config/omarchy/extensions/omarchy-menu.jsonc).
+dg_tv_console_manage_omarchy_menu: true
+dg_tv_console_omarchy_extensions_dir: "{{ dg_tv_console_host_home }}/.config/omarchy/extensions"
+dg_tv_console_omarchy_menu_path: "{{ dg_tv_console_omarchy_extensions_dir }}/omarchy-menu.jsonc"
