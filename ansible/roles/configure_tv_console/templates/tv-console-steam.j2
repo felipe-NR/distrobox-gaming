@@ -101,6 +101,15 @@ fi
 [[ ! -d $STEAM_LIBRARY ]] || args+=(--mount "type=bind,src=$STEAM_LIBRARY,dst=$STEAM_LIBRARY")
 [[ ! -e /dev/kvm ]] || args+=(--device /dev/kvm)
 [[ ! -e /run/udev ]] || args+=(--mount "type=bind,src=/run/udev,dst=/run/udev,readonly")
-[[ ! -e /etc/localtime ]] || args+=(--mount "type=bind,src=/etc/localtime,dst=/etc/localtime,readonly")
+
+# Pass the host IANA timezone via TZ instead of bind-mounting /etc/localtime:
+# Docker bind-mounts /etc/localtime as a regular file rather than a symlink,
+# which makes Chromium/SteamUI resolve "Etc/Unknown" and break the clock widget.
+if [[ -L /etc/localtime ]]; then
+  tz_target="$(readlink -f /etc/localtime 2>/dev/null || true)"
+  if [[ $tz_target == /usr/share/zoneinfo/* ]]; then
+    args+=(--env "TZ=${tz_target#/usr/share/zoneinfo/}")
+  fi
+fi
 
 exec docker run "${args[@]}" "$image" -c "exec \"$BOX_HOME/bin/steam-launch\" -gamepadui"
