@@ -214,6 +214,7 @@
     - { role: install_7th_heaven,              tags: [seven_heaven, "7th_heaven", materiaforge, ffvii_7th_heaven, never] }
     - { role: ogm_catalog,                     tags: [ogm, never] }
     - { role: configure_tv_isolation,          tags: [tv_isolation, never] }
+    - { role: configure_tv_console,            tags: [tv_console, never] }
     - { role: desktop_apps,                    tags: [configure, desktop, reset_configs] }
     - { role: configure_esde,                  tags: [configure, esde, reset_configs] }
     - { role: shell_config,                    tags: [configure, shell, reset_configs] }

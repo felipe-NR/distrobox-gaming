@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SERVICE="{{ dg_tv_console_service_name }}"
+SEAT="{{ dg_tv_console_seat_name }}"
+TV_CONTAINER="{{ dg_tv_console_container_name }}"
+
+run_root() {
+  if [[ $EUID -eq 0 ]]; then
+    "$@"
+  elif [[ -t 0 ]]; then
+    sudo "$@"
+  else
+    pkexec "$@"
+  fi
+}
+
+case "${1:-status}" in
+  start)
+    if ! loginctl list-seats --no-legend | awk '{print $1}' | grep -qx "$SEAT"; then
+      echo "Seat $SEAT is not active yet. Apply udev rules and restart your Hyprland session first." >&2
+      exit 1
+    fi
+    run_root systemctl start "$SERVICE"
+    ;;
+  stop)
+    docker rm -f "$TV_CONTAINER" >/dev/null 2>&1 || true
+    run_root systemctl stop "$SERVICE"
+    ;;
+  status)
+    echo "=== SEATS ==="
+    loginctl list-seats
+    echo "=== SERVICE ($SERVICE) ==="
+    systemctl status "$SERVICE" --no-pager -n 10 || true
+    echo "=== CONTAINER ($TV_CONTAINER) ==="
+    docker ps -a --filter "name=^/${TV_CONTAINER}$" --format "table {{ '{{.Names}}\t{{.Status}}\t{{.Image}}' }}"
+    ;;
+  *)
+    echo "Usage: $0 {start|stop|status}" >&2
+    exit 1
+    ;;
+esac

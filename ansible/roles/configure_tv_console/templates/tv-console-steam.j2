@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Launched by the dedicated seat-tv Hyprland instance.
+# Starts an ephemeral restricted Docker container using the same image and
+# data mounts as the gaming box, but exposing ONLY the seat-tv Wayland and
+# XWayland sockets (never seat0's desktop display).
+
+BASE_CONTAINER="{{ dg_box_name }}"
+TV_CONTAINER="{{ dg_tv_console_container_name }}"
+BOX_HOME="{{ dg_box_home }}"
+DATA_ROOT="{{ dg_data_root }}"
+ROM_ROOT="{{ dg_rom_root }}"
+STEAM_LIBRARY="{{ dg_steam_iscsi_root }}"
+SECCOMP_PROFILE="{{ dg_tv_console_seccomp_profile }}"
+SHM_SIZE="{{ dg_box_shm_size }}"
+PULSE_SINK_TARGET="{{ dg_tv_console_pulse_sink }}"
+NVIDIA_ENABLED="{{ 1 if dg_tv_console_nvidia_enabled else 0 }}"
+
+uid="$(id -u)"
+gid="$(id -g)"
+username="$(id -un)"
+
+wayland_display="${WAYLAND_DISPLAY:-}"
+if [[ -z $wayland_display || ! -S "/run/user/$uid/$wayland_display" ]]; then
+  echo "[tv-console-steam] WAYLAND_DISPLAY socket missing: /run/user/$uid/$wayland_display" >&2
+  exit 1
+fi
+
+display_val="${DISPLAY:-}"
+display_num="${display_val#:}"
+display_num="${display_num%%.*}"
+xsocket=""
+if [[ -n $display_num && -S "/tmp/.X11-unix/X$display_num" ]]; then
+  xsocket="/tmp/.X11-unix/X$display_num"
+fi
+
+image="$(docker inspect --format '{{ '{{.Config.Image}}' }}' "$BASE_CONTAINER")"
+if [[ -z $image ]]; then
+  echo "[tv-console-steam] Could not resolve image from container: $BASE_CONTAINER" >&2
+  exit 1
+fi
+
+# Avoid running two Steam instances against the same Steam home simultaneously.
+if docker exec -u "$username" "$BASE_CONTAINER" pgrep -x steam >/dev/null 2>&1; then
+  echo "[tv-console-steam] Stopping Steam in $BASE_CONTAINER before starting $TV_CONTAINER..." >&2
+  docker exec -u "$username" "$BASE_CONTAINER" steam -shutdown >/dev/null 2>&1 || true
+  sleep 3
+fi
+
+docker rm -f "$TV_CONTAINER" >/dev/null 2>&1 || true
+
+args=(
+  --rm
+  --name "$TV_CONTAINER"
+  --user "$uid:$gid"
+  --security-opt "seccomp=$SECCOMP_PROFILE"
+  --shm-size "$SHM_SIZE"
+  --device /dev/dri
+  --mount "type=bind,src=$DATA_ROOT,dst=$DATA_ROOT"
+  --mount "type=bind,src=$ROM_ROOT,dst=$ROM_ROOT,readonly"
+  --mount "type=bind,src=$DATA_ROOT,dst=/run/host$DATA_ROOT"
+  --mount "type=bind,src=$ROM_ROOT,dst=/run/host$ROM_ROOT,readonly"
+  --tmpfs "/tmp/.X11-unix:rw,nosuid,nodev,mode=1777"
+  --tmpfs "/run/user/$uid:rw,nosuid,nodev,mode=0700,uid=$uid,gid=$gid"
+  --tmpfs "/run/host/home/$username:rw,nosuid,nodev,uid=$uid,gid=$gid"
+  --mount "type=bind,src=/run/user/$uid/pulse/native,dst=/run/user/$uid/pulse/native"
+  --mount "type=bind,src=/run/user/$uid/pipewire-0,dst=/run/user/$uid/pipewire-0"
+  --mount "type=bind,src=/run/user/$uid/bus,dst=/run/user/$uid/bus"
+  --mount "type=bind,src=/run/user/$uid/$wayland_display,dst=/run/user/$uid/$wayland_display"
+  --mount "type=bind,src=/run/dbus/system_bus_socket,dst=/run/dbus/system_bus_socket"
+  --mount "type=bind,src=/dev/input,dst=/dev/input"
+  --device-cgroup-rule "c 13:* rwm"
+  --env "HOME=$BOX_HOME"
+  --env "USER=$username"
+  --env "LOGNAME=$username"
+  --env "XDG_RUNTIME_DIR=/run/user/$uid"
+  --env "WAYLAND_DISPLAY=$wayland_display"
+  --env "XDG_SESSION_TYPE=wayland"
+  --env "XDG_BACKEND=wayland"
+  --env "PULSE_SERVER=unix:/run/user/$uid/pulse/native"
+  --env "PULSE_SINK=$PULSE_SINK_TARGET"
+  --env "LANG=en_US.UTF-8"
+  --entrypoint /bin/sh
+)
+
+if [[ -n $xsocket ]]; then
+  args+=(--mount "type=bind,src=$xsocket,dst=$xsocket,readonly")
+  [[ ! -S "${xsocket}_" ]] || args+=(--mount "type=bind,src=${xsocket}_,dst=${xsocket}_,readonly")
+  args+=(--env "DISPLAY=$display_val")
+fi
+
+if [[ $NVIDIA_ENABLED == 1 ]]; then
+  args+=(--gpus all)
+  args+=(--mount "type=bind,src=/usr/share/vulkan/icd.d/nvidia_icd.json,dst=/usr/share/vulkan/icd.d/nvidia_icd.json,readonly")
+  args+=(--mount "type=bind,src=/usr/share/vulkan/implicit_layer.d/nvidia_layers.json,dst=/usr/share/vulkan/implicit_layer.d/nvidia_layers.json,readonly")
+  args+=(--env "NVIDIA_DRIVER_CAPABILITIES=compute,utility,graphics,display,video")
+fi
+
+[[ ! -d $STEAM_LIBRARY ]] || args+=(--mount "type=bind,src=$STEAM_LIBRARY,dst=$STEAM_LIBRARY")
+[[ ! -e /dev/kvm ]] || args+=(--device /dev/kvm)
+[[ ! -e /run/udev ]] || args+=(--mount "type=bind,src=/run/udev,dst=/run/udev,readonly")
+
+exec docker run "${args[@]}" "$image" -c "exec \"$BOX_HOME/bin/steam-launch\" -gamepadui"

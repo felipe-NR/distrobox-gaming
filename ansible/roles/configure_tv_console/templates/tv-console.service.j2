@@ -1,0 +1,22 @@
+[Unit]
+Description=Dedicated TV Console Hyprland Session ({{ dg_tv_console_seat_name }} / {{ dg_tv_console_tv_output }})
+After=systemd-logind.service docker.service
+Wants=docker.service
+
+[Service]
+Type=simple
+User={{ dg_tv_console_user }}
+Group={{ dg_tv_console_user }}
+PAMName=login
+Environment=XDG_SEAT={{ dg_tv_console_seat_name }}
+Environment=XDG_SESSION_TYPE=wayland
+Environment=XDG_SESSION_CLASS=user
+Environment=XDG_RUNTIME_DIR=/run/user/{{ dg_tv_console_uid }}
+Environment=LIBSEAT_BACKEND=logind
+ExecStart={{ dg_tv_console_bin_dir }}/tv-console-hyprland
+ExecStopPost=-/usr/bin/docker rm -f {{ dg_tv_console_container_name }}
+Restart=no
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

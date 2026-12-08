@@ -1,0 +1,31 @@
+---
+# Opt-in dedicated dual-GPU TV console mode on seat-tv (see docs/tv-console.md).
+dg_tv_console_user: "{{ lookup('env', 'USER') }}"
+dg_tv_console_uid: 1000
+dg_tv_console_gid: 1000
+dg_tv_console_host_home: "{{ lookup('env', 'HOME') }}"
+dg_tv_console_bin_dir: "{{ dg_tv_console_host_home }}/.local/bin"
+dg_tv_console_uwsm_env_dir: "{{ dg_tv_console_host_home }}/.config/uwsm/env.d"
+dg_tv_console_hypr_dir: "{{ dg_tv_console_host_home }}/.config/hypr-tv"
+
+# PCI vendor ID for the dedicated TV GPU (0x10de = NVIDIA).
+# Matching by vendor ID avoids breakage when PCI bus numbers shift across boots.
+dg_tv_console_tv_gpu_vendor: "0x10de"
+dg_tv_console_seat_name: "seat-tv"
+
+# TV display and audio target (NVIDIA RTX 4060 -> Hisense 4K 120 Hz HDR).
+dg_tv_console_tv_output: "HDMI-A-2"
+dg_tv_console_tv_mode: "3840x2160@120"
+dg_tv_console_tv_scale: 2
+dg_tv_console_tv_bitdepth: 10
+dg_tv_console_pulse_sink: "alsa_output.pci-0000_01_00.1.hdmi-stereo"
+
+# Ephemeral Docker container settings (reuses the restricted gaming box image).
+dg_tv_console_container_name: "tv-console"
+dg_tv_console_seccomp_profile: "{{ playbook_dir }}/../config/docker/gaming-seccomp.json"
+dg_tv_console_nvidia_enabled: true
+
+# Systemd & udev paths.
+dg_tv_console_udev_rule_path: "/etc/udev/rules.d/72-seat-tv-rtx4060.rules"
+dg_tv_console_service_name: "tv-console.service"
+dg_tv_console_service_path: "/etc/systemd/system/{{ dg_tv_console_service_name }}"

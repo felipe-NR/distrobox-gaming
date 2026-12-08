@@ -1,0 +1,62 @@
+---
+- name: Ensure host bin, UWSM env, and TV Hyprland directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ dg_tv_console_bin_dir }}"
+    - "{{ dg_tv_console_uwsm_env_dir }}"
+    - "{{ dg_tv_console_hypr_dir }}"
+
+- name: Remove legacy hardcoded desk GPU UWSM env override (unsafe on PCI bus renumbering)
+  ansible.builtin.file:
+    path: "{{ dg_tv_console_uwsm_env_dir }}/10-desk-gpu.conf"
+    state: absent
+
+- name: Install dedicated minimal Hyprland config for seat-tv
+  ansible.builtin.template:
+    src: hyprland-tv.lua.j2
+    dest: "{{ dg_tv_console_hypr_dir }}/hyprland.lua"
+    mode: "0644"
+
+- name: Install tv-console-hyprland dynamic DRM launcher
+  ansible.builtin.template:
+    src: tv-console-hyprland.j2
+    dest: "{{ dg_tv_console_bin_dir }}/tv-console-hyprland"
+    mode: "0755"
+
+- name: Install tv-console-steam Docker launcher
+  ansible.builtin.template:
+    src: tv-console-steam.j2
+    dest: "{{ dg_tv_console_bin_dir }}/tv-console-steam"
+    mode: "0755"
+
+- name: Install omarchy-tv-console control CLI
+  ansible.builtin.template:
+    src: omarchy-tv-console.j2
+    dest: "{{ dg_tv_console_bin_dir }}/omarchy-tv-console"
+    mode: "0755"
+
+- name: Install udev rule assigning TV GPU DRM master to seat-tv
+  become: true
+  ansible.builtin.template:
+    src: 72-seat-tv-rtx4060.rules.j2
+    dest: "{{ dg_tv_console_udev_rule_path }}"
+    mode: "0644"
+  notify: Reload udev seat rules
+
+- name: Install on-demand tv-console systemd service (disabled at boot)
+  become: true
+  ansible.builtin.template:
+    src: tv-console.service.j2
+    dest: "{{ dg_tv_console_service_path }}"
+    mode: "0644"
+  notify: Reload systemd daemon
+
+- name: Ensure tv-console systemd service is disabled at boot (on-demand only)
+  become: true
+  ansible.builtin.systemd_service:
+    name: "{{ dg_tv_console_service_name }}"
+    enabled: false
+    daemon_reload: true

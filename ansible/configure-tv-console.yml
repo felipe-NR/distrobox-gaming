@@ -1,0 +1,7 @@
+---
+- name: Configure dedicated dual-GPU TV console mode (seat-tv)
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  roles:
+    - configure_tv_console

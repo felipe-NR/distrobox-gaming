@@ -1,0 +1,70 @@
+-- Dedicated minimal Hyprland configuration for {{ dg_tv_console_seat_name }} ({{ dg_tv_console_tv_output }}).
+-- Intentionally does NOT load Omarchy defaults or call systemctl/dbus
+-- import-environment, so seat0's HYPRLAND_INSTANCE_SIGNATURE, WAYLAND_DISPLAY,
+-- and tibia-mouse-hotkeys IPC remain completely untouched.
+
+-- Keep the TV output in native 10-bit HDR and disable cm_auto_hdr so swapchain
+-- recreations never trigger a mid-game DRM modeset or drop back to sRGB.
+hl.monitor({
+  output = "{{ dg_tv_console_tv_output }}",
+  mode = "{{ dg_tv_console_tv_mode }}",
+  position = "0x0",
+  scale = {{ dg_tv_console_tv_scale }},
+  bitdepth = {{ dg_tv_console_tv_bitdepth }},
+  cm = "hdr",
+})
+
+hl.config({
+  general = {
+    gaps_in = 0,
+    gaps_out = 0,
+    border_size = 0,
+  },
+  animations = {
+    enabled = false,
+  },
+  misc = {
+    disable_hyprland_logo = true,
+    disable_splash_rendering = true,
+    disable_scale_notification = true,
+    vrr = 0,
+    focus_on_activate = true,
+  },
+  render = {
+    cm_auto_hdr = 0,
+  },
+  xwayland = {
+    force_zero_scaling = true,
+  },
+})
+
+-- Keep Steam Big Picture on workspace 1 and games alone on workspace 2 so
+-- Big Picture never sits underneath a game swapchain recreation.
+hl.window_rule({
+  match = { class = "^steam$" },
+  workspace = "1",
+})
+
+hl.window_rule({
+  match = { class = "^steam$", title = "^Steam Big Picture Mode$" },
+  workspace = "1",
+  fullscreen = true,
+})
+
+hl.window_rule({
+  match = { class = "^steam_app_\\d+$" },
+  workspace = "2",
+  fullscreen = true,
+})
+
+hl.on("window.close", function(window)
+  local class = window.class or ""
+  if class:match("^steam_app_%d+$") then
+    hl.dispatch(hl.dsp.focus({ workspace = "1" }))
+  end
+end)
+
+-- Launch Steam Big Picture inside the restricted ephemeral tv-console Docker container.
+hl.on("hyprland.start", function()
+  hl.exec_cmd("{{ dg_tv_console_bin_dir }}/tv-console-steam")
+end)

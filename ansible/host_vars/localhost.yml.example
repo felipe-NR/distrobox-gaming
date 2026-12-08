@@ -273,3 +273,8 @@
 # dg_tv_isolation_unlocked_desk_pos: "1920x0"
 # dg_tv_isolation_bigpicture_ws: "21"
 # dg_tv_isolation_game_ws: "22"
+
+# Opt-in dedicated dual-GPU TV console mode on seat-tv (configure-tv-console.yml; see docs/tv-console.md).
+# dg_tv_console_tv_gpu_vendor: "0x10de"
+# dg_tv_console_tv_output: "HDMI-A-2"
+# dg_tv_console_pulse_sink: "alsa_output.pci-0000_01_00.1.hdmi-stereo"
