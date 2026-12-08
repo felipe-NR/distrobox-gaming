@@ -1,0 +1,7 @@
+---
+- name: Configure graphics for the Steam release of Red Dead Redemption 2
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  roles:
+    - configure_rdr2

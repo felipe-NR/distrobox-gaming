@@ -170,6 +170,7 @@
     - { role: steam_lib32_nvidia,              tags: [steam_lib32_nvidia, never] }
     - { role: steam_trainers,                  tags: [steam_trainers, never] }
     - { role: steam_launch_options,            tags: [steam_launch_options, never] }
+    - { role: configure_rdr2,                  tags: [rdr2, never] }
     - { role: install_mta_shim,                tags: [mta_shim, never] }
     - { role: install_splinter_cell_fixes,     tags: [splinter_cell, never] }
     - { role: install_render96ex,              tags: [render96ex, never] }

@@ -169,3 +169,9 @@ Patch files are **not** committed — grab them from the sites below.
 [NexusMods mod sets](nexusmods.md) · [PC racing games](pc-racing.md) ·
 [Windows/Wine installers](external-installers.md) · [Xenia (Xbox 360)](xenia-manager.md) ·
 [GT money cheats (GT1–GT6)](gt-money-cheats.md).
+
+## Steam game profiles
+
+| Game | Setup | Source |
+|---|---|---|
+| Red Dead Redemption 2 | [GE-Proton](https://github.com/GloriousEggroll/proton-ge-custom/releases/tag/GE-Proton11-17), graphics and save paths | [Steam](https://store.steampowered.com/app/1174180/) · [doc](rdr2.md) |

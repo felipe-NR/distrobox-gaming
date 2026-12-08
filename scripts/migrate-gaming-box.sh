@@ -93,7 +93,7 @@ args=(
   --label "dg.migration.source=$source_id"
   --init
   --security-opt "seccomp=$seccomp_profile"
-  --shm-size 1g
+  --shm-size "${DG_BOX_SHM_SIZE:-4g}"
   --device /dev/dri
   --mount "type=bind,src=$data_root,dst=$data_root"
   --mount "type=bind,src=$steam_library,dst=$steam_library"

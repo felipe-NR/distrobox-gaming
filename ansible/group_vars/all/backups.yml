@@ -35,6 +35,7 @@ dg_save_backup_require_mount: true
 dg_restore_saves_on_setup: false
 
 dg_save_sets:
+  - { name: rdr2-steam, src: "{{ dg_rdr2_user_dir }}/Profiles" }
   # ---- Emulators (RetroArch + standalone) ----
   - { name: retroarch-saves,      src: ".config/retroarch/saves" }
   - { name: retroarch-states,     src: ".config/retroarch/states" }

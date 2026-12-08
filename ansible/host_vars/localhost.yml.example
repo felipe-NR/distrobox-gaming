@@ -262,3 +262,6 @@
 # license rule as Hookshot; never share the built game folder. See docs/longshot.md.
 # dg_longshot_dlss: true
 # dg_longshot_nvidia_license_accepted: true
+
+# Private shared-memory ceiling for Steam and Wine (takes effect on box recreation).
+# dg_box_shm_size: 4g

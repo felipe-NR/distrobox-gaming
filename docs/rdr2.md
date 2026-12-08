@@ -1,0 +1,20 @@
+# Red Dead Redemption 2 on Steam
+
+Install app 1174180 in the gaming box's Steam library and launch with the default Proton Experimental. The Rockstar login on the Brazilian host passed after setting `TZ=America/Sao_Paulo %command%` in Steam Properties → General → Launch Options. The reusable Steam launch options role derives the zone from the host. Confirm the intended Steam and Rockstar accounts before accepting the permanent link. The native controller path worked with the 8BitDo Ultimate 2 at the main menu.
+
+Quit the game and Steam after reaching the main menu once. From `ansible/`, run `ansible-playbook configure-rdr2.yml`. The role updates the game-generated XML, backs up the original alongside it, and preserves later in-game edits. To explicitly reapply, add `-e dg_rdr2_reapply=true`. Override the Steam prefix location in `dg_rdr2_user_dir` for another library.
+
+The RTX 4060 profile requests 3840×2160 fullscreen on the 120 Hz Hisense, Vulkan via GE-Proton on Wayland, DLSS Balanced, Ultra textures and 16× anisotropic filtering. Reflections and near volumetrics use Medium, and water simulation uses the midpoint. VSync uses the display refresh as its ceiling. The player confirmed 3840×2160 HDR on the Hisense and accepted the built-in benchmark result on the RTX 4060: 34.4053 FPS minimum, 42.4373 average and 58.836 maximum. This run fell below the general 60 FPS target. Repeat it from Settings → Graphics → Run Benchmark. Settings → Display → HDR Calibration should show Game HDR and a 750-nit target with local dimming enabled. Confirm HDR on the TV and VRR in the compositor with the game in fullscreen.
+
+The local backup set mirrors the game's Profiles directory, independently of Rockstar cloud saves. The XML mappings and performance tradeoffs are documented in the [RDR2 settings parser](https://github.com/Forceflow/rdr2_settings_parser/blob/main/rdr2_parser.js) and [graphics optimization guide](https://pcoptimizedsettings.com/red-dead-redemption-2-rdr2-optimized-settings-for-pc-2024/).
+
+
+## HDR and Brazilian Portuguese
+
+The focused playbook selects GE-Proton11-17 for RDR2 and runs the Vulkan renderer directly on Wayland with the host time zone. On this Hisense, automatic detection left the output in sRGB even during fullscreen gameplay. The profile sets `PROTON_FORCE_HDR=1` for this game so Wine advertises HDR while the desktop is still in SDR. Hyprland can switch when the game presents HDR content. The Steam launch arguments request fullscreen and the configured display dimensions on every launch. Keep RDR2 fullscreen on the Hisense and check the TV indication at the menu and in gameplay. [GE-Proton guidance](https://github.com/GloriousEggroll/proton-ge-custom/blob/GE-Proton11-17/README.md)
+
+Longshot previously produced HDR10 on this output. RDR2 in Vulkan through XWayland stayed in SDR. Under Gamescope the Vulkan borderless swapchain used sRGB, and switching to fullscreen aborted Gamescope following an allocation failure. DX12 through Gamescope briefly negotiated HDR10 before returning to sRGB and crashing. Steam overlay shared-memory faults appeared in five SocialClubHelper dumps, and the profile requests that Steam disable the overlay for RDR2. The overlay still appeared in a later launch. The cause of the separate game crash is unresolved. A [driver-specific issue](https://github.com/GloriousEggroll/proton-ge-custom/issues/1064) also affects Vulkan on some NVIDIA setups.
+
+GE-Proton’s wineserver and steamwebhelper subsequently hit SIGBUS in container shared-memory mappings. The restricted container was recreated with a private 4 GiB /dev/shm (previously 1 GiB). The benchmark then completed.
+
+For the Steam edition the per-game language controls both interface and subtitles. The playbook sets it to Brazilian Portuguese. To enable subtitle display in the game, open Settings → Display → Subtitles and choose On. Rockstar voices remain in English. [Rockstar language settings](https://support.rockstargames.com/articles/6ZSsAaVCIBrg5m6Ovc5EDe/how-to-change-the-language-in-red-dead-redemption-2)

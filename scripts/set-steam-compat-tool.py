@@ -74,8 +74,19 @@ def main() -> int:
 
     path = args.config.expanduser()
     lines = path.read_text().splitlines(keepends=True)
-    start, end = find_mapping_block(lines)
-    tool = args.tool or default_tool(lines, start, end)
+    if args.tool and not any(line.strip() == '"CompatToolMapping"' for line in lines):
+        # Steam creates this section on the first per-game override.
+        parents = []
+        for idx, line in enumerate(lines):
+            if line.strip() == '{':
+                parents.append(lines[idx - 1].strip().strip('"').lower())
+                if parents == ['installconfigstore', 'software', 'valve', 'steam']:
+                    indent = line[:len(line) - len(line.lstrip())] + '\t'
+                    lines[idx + 1:idx + 1] = [indent + item + '\n' for item in ('"CompatToolMapping"', '{', '}')]
+                    break
+            elif line.strip() == '}':
+                parents.pop()
+    tool = args.tool or default_tool(lines, *find_mapping_block(lines))
     changed = False
     for appid in args.appid:
         changed = set_mapping(lines, appid, tool, args.priority) or changed

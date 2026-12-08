@@ -25,6 +25,7 @@
             dg_steam_iscsi_root, dg_host_uid | string, dg_save_backup_nas_mount,
             ('1' if dg_nvidia_enabled | bool else '0')] }}
   environment:
+    DG_BOX_SHM_SIZE: "{{ dg_box_shm_size }}"
     DG_BOX_FUSE: "{{ '1' if dg_box_fuse | bool else '0' }}"
   when: _dg_box_privileged.stdout == 'true' or (dg_box_recreate | bool)
 

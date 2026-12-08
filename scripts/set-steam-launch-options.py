@@ -14,9 +14,6 @@ import shutil
 from pathlib import Path
 
 
-LAUNCH_RE = re.compile(r'^\t+"LaunchOptions"\s+".*"\s*$')
-
-
 def escape_vdf(value: str) -> str:
     return value.replace('\\', '\\\\').replace('"', '\\"')
 
@@ -58,12 +55,12 @@ def find_steam_apps_block(lines: list[str]) -> tuple[int, int]:
     return idx, end
 
 
-def set_launch_option(lines: list[str], appid: str, option: str) -> bool:
+def set_launch_option(lines: list[str], appid: str, option: str, key: str = "LaunchOptions") -> bool:
     apps_start, apps_end = find_steam_apps_block(lines)
     escaped = escape_vdf(option)
     app_indent = '\t\t\t\t\t'
     prop_indent = '\t\t\t\t\t\t'
-    launch_line = f'{prop_indent}"LaunchOptions"\t\t"{escaped}"\n'
+    launch_line = f'{prop_indent}"{key}"\t\t"{escaped}"\n'
 
     idx = apps_start + 2
     while idx < apps_end:
@@ -75,7 +72,7 @@ def set_launch_option(lines: list[str], appid: str, option: str) -> bool:
         block_end = find_matching_brace(lines, block_open)
         if match.group('appid') == appid:
             for line_idx in range(block_open + 1, block_end):
-                if LAUNCH_RE.match(lines[line_idx].rstrip()):
+                if lines[line_idx].startswith(f'{prop_indent}"{key}"'):
                     if lines[line_idx] == launch_line:
                         return False
                     lines[line_idx] = launch_line
@@ -97,6 +94,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--localconfig', required=True, type=Path)
     parser.add_argument('--set', dest='sets', nargs=2, action='append', metavar=('APPID', 'LAUNCH_OPTIONS'), required=True)
+    parser.add_argument('--disable-overlay', action='store_true')
     args = parser.parse_args()
 
     path = args.localconfig.expanduser()
@@ -104,6 +102,9 @@ def main() -> int:
     changed = False
     for appid, option in args.sets:
         changed = set_launch_option(lines, appid, option) or changed
+
+        if args.disable_overlay:
+            changed = set_launch_option(lines, appid, '0', 'OverlayAppEnable') or changed
 
     if changed:
         backup = path.with_suffix(path.suffix + '.bak-dg-metal-gear')

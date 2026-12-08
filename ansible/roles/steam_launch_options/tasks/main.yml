@@ -53,6 +53,7 @@
   ansible.builtin.command: >-
     {{ dg_project_root }}/scripts/set-steam-launch-options.py
     --localconfig {{ _slo_localconfig | quote }}
+    {{ "--disable-overlay" if item.value.disable_overlay | default(false) else "" }}
     --set {{ item.key | quote }} {{ item.value.options | quote }}
   loop: "{{ dg_steam_launch_options_by_appid | dict2items }}"
   loop_control:

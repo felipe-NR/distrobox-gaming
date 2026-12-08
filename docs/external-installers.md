@@ -15,6 +15,7 @@ the upstream release is deleted.
 
 | What | Source | Role / var prefix |
 |---|---|---|
+| GE-Proton11-17 x86_64 for RDR2 | [Official release](https://github.com/GloriousEggroll/proton-ge-custom/releases/tag/GE-Proton11-17), SHA256-pinned (AUTO) | `configure_rdr2` / `dg_rdr2_ge_*` |
 | Tekken Tag Tournament 2 PC v0.1.7 installer | [Official release](https://github.com/shihabal3amri/tekken-tag-tournament-2-pc/releases/tag/v0.1.7), SHA256-pinned (AUTO), staged in `ROMS_FINAL/PC/releases/`. Builds from the owned retail Xbox 360 ISO and TU3; see [setup](ttt2-pc.md). | `install_ttt2_pc` / `dg_ttt2_*` |
 | Tekken Tag Tournament 2 Title Update 3 | [Digiex TU3 archive](https://digiex.net/threads/tekken-tag-tournament-2-xbox-360-title-update-3-download-media-id-5d762d06.18732/), SHA256-pinned (AUTO), staged in `ROMS_FINAL/PC/releases/` and extracted under `ROMS_FINAL/xbox360-updates/tekken-tag-tournament-2/`. | `install_ttt2_pc` / `dg_ttt2_tu_*` |
 | RPCS3 0.0.43-20578 | [official Linux build](https://github.com/RPCS3/rpcs3-binaries-linux/releases/tag/build-f99fb11df6eb196685c34a38036e38e5da090437), SHA256-pinned AppImage staged in `ROMS_FINAL/PC/releases/` (AUTO). Existing config and saves are preserved. | `install_rpcs3` / `dg_rpcs3_*` |

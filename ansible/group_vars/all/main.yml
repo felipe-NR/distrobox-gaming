@@ -83,6 +83,7 @@ dg_in_box: "distrobox-enter --no-workdir -n {{ dg_box_name }} --"
 # the cost of CAP_SYS_ADMIN (see scripts/migrate-gaming-box.sh). Off means
 # every in-box AppImage launcher must set APPIMAGE_EXTRACT_AND_RUN=1.
 dg_box_fuse: false
+dg_box_shm_size: 4g
 # Re-run the container rebuild (with the current device/capability set) even
 # when the box is already restricted — used after changing the options above.
 dg_box_recreate: false

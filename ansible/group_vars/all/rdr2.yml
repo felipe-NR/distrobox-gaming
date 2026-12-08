@@ -1,0 +1,69 @@
+---
+dg_rdr2_user_dir: "{{ dg_steam_launch_options_steam_root }}/steamapps/compatdata/1174180/pfx/drive_c/users/steamuser/Documents/Rockstar Games/Red Dead Redemption 2"
+dg_rdr2_settings_file: "{{ dg_rdr2_user_dir }}/Settings/system.xml"
+# First-launch profile for the RTX 4060 and 4K 120 Hz display.
+dg_rdr2_graphics:
+  graphics:
+    hdr: "true"
+    hdrPeakBrightness: 750
+    hdrFilmicMode: "false"
+    textureQuality: kSettingLevel_Ultra
+    anisotropicFiltering: 4
+    tessellation: kSettingLevel_High
+    shadowQuality: kSettingLevel_High
+    farShadowQuality: kSettingLevel_High
+    reflectionQuality: kSettingLevel_Medium
+    mirrorQuality: kSettingLevel_Ultra
+    ssao: kSettingLevel_Ultra
+    particleQuality: kSettingLevel_Ultra
+    waterQuality: kSettingLevel_Custom
+    volumetricsQuality: kSettingLevel_Custom
+    lightingQuality: kSettingLevel_High
+    ambientLightingQuality: kSettingLevel_High
+    dlssIndex: 3
+    dlssQuality: 1
+    msaa: 0
+    fxaaEnabled: "false"
+  advancedGraphics:
+    API: kSettingAPI_Vulkan
+    locked: "false"
+    shadowSoftShadows: kSettingLevel_High
+    particleLightingQuality: kSettingLevel_High
+    waterRefractionQuality: kSettingLevel_High
+    waterReflectionQuality: kSettingLevel_Medium
+    waterSimulationQuality: 2
+    waterLightingQuality: kSettingLevel_High
+    furDisplayQuality: kSettingLevel_High
+    shadowGrassShadows: kSettingLevel_Medium
+    scatteringVolumeQuality: kSettingLevel_Medium
+    volumetricsRaymarchQuality: kSettingLevel_Medium
+    volumetricsLightingQuality: kSettingLevel_High
+    terrainShadowQuality: kSettingLevel_High
+    damageModelsDisabled: "false"
+    decalQuality: kSettingLevel_Ultra
+    POMQuality: kSettingLevel_Ultra
+    treeQuality: kSettingLevel_High
+    deepsurfaceQuality: kSettingLevel_High
+    lodScale: 1.0
+    grassLod: 1.25
+    reflectionMSAA: 0
+    treeTessellationEnabled: "false"
+  video:
+    screenWidth: 3840
+    screenHeight: 2160
+    screenWidthWindowed: 3840
+    screenHeightWindowed: 2160
+    windowed: 0
+    refreshRateNumerator: 119880
+    refreshRateDenominator: 1000
+    vSync: 1
+dg_rdr2_timezone: "{{ lookup('ansible.builtin.pipe', 'timedatectl show -p Timezone --value') }}"
+
+dg_rdr2_steam_library: "{{ dg_steam_launch_options_steam_root }}"
+dg_rdr2_language: brazilian
+dg_rdr2_launch_options: "TZ={{ dg_rdr2_timezone }} PROTON_ENABLE_WAYLAND=1 PROTON_FORCE_HDR=1 %command% -vulkan -fullscreen -width {{ dg_rdr2_graphics.video.screenWidth }} -height {{ dg_rdr2_graphics.video.screenHeight }}"
+dg_rdr2_ge_version: GE-Proton11-17
+dg_rdr2_ge_tool: "{{ dg_rdr2_ge_version }}-x86_64"
+dg_rdr2_ge_url: "https://github.com/GloriousEggroll/proton-ge-custom/releases/download/{{ dg_rdr2_ge_version }}/{{ dg_rdr2_ge_tool }}.tar.gz"
+dg_rdr2_ge_sha256: 2ea856b78585da26858095001c2f41daae4b418c024d26aa752e7b260fe94c78
+dg_rdr2_ge_archive: "{{ dg_roms_final_root }}/PC/releases/{{ dg_rdr2_ge_tool }}.tar.gz"
