@@ -101,5 +101,6 @@ fi
 [[ ! -d $STEAM_LIBRARY ]] || args+=(--mount "type=bind,src=$STEAM_LIBRARY,dst=$STEAM_LIBRARY")
 [[ ! -e /dev/kvm ]] || args+=(--device /dev/kvm)
 [[ ! -e /run/udev ]] || args+=(--mount "type=bind,src=/run/udev,dst=/run/udev,readonly")
+[[ ! -e /etc/localtime ]] || args+=(--mount "type=bind,src=/etc/localtime,dst=/etc/localtime,readonly")
 
 exec docker run "${args[@]}" "$image" -c "exec \"$BOX_HOME/bin/steam-launch\" -gamepadui"

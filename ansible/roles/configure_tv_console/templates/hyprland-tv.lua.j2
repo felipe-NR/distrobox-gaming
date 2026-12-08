@@ -42,10 +42,13 @@ hl.config({
 })
 
 -- Keep Steam Big Picture on workspace 1 (silent so reloads never switch away
--- from an active game on workspace 2) and games alone on workspace 2.
+-- from an active game on workspace 2, and suppress activate/activatefocus so
+-- Big Picture's idle screensaver cannot steal focus during cutscenes or
+-- benchmarks) and games alone on workspace 2.
 hl.window_rule({
   match = { class = "^steam$" },
   workspace = "1 silent",
+  suppress_event = "activate activatefocus",
 })
 
 hl.window_rule({
