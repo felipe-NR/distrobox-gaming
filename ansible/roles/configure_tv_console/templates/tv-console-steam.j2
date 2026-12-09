@@ -81,6 +81,8 @@ args=(
   --env "XDG_BACKEND=wayland"
   --env "PULSE_SERVER=unix:/run/user/$uid/pulse/native"
   --env "PULSE_SINK=$PULSE_SINK_TARGET"
+  --env "PULSE_PROP=node.dont-fallback=true"
+  --env "PIPEWIRE_PROPS={ target.object = \"$PULSE_SINK_TARGET\" node.dont-fallback = true }"
   --env "LANG=en_US.UTF-8"
   --entrypoint /bin/sh
 )
