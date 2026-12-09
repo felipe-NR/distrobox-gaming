@@ -55,8 +55,10 @@ docker rm -f "$TV_CONTAINER" >/dev/null 2>&1 || true
 # pipewire-pulse backed by module-loopback pinned to the Hisense HDMI sink.
 # Why: when HDMI-A-2 switches SDR<->HDR, alsa_output.* briefly disappears and
 # recreates with a new PipeWire ID. Pinning games to the persistent virtual
-# sink prevents "Failed to initialize audio" in RDR2 while sink_dont_move=true
-# + node.dont-fallback=true keeps the loopback from falling back to headphones.
+# sink prevents "Failed to initialize audio" in RDR2, and setting only
+# node.dont-fallback=true (without sink_dont_move=true, which unloads the
+# loopback when the sink disappears) keeps the loopback alive and reconnects
+# to the recreated Hisense HDMI sink instead of falling back to headphones.
 TV_VIRTUAL_SINK="tv-console-hdmi"
 PULSE_ENV="PULSE_SERVER=unix:/run/user/$uid/pulse/native"
 MOD_NULL=""
@@ -83,7 +85,6 @@ if [[ -n $MOD_NULL ]]; then
   MOD_LOOP="$(env "$PULSE_ENV" pactl load-module module-loopback \
     "source=${TV_VIRTUAL_SINK}.monitor" \
     "sink=$PULSE_SINK_TARGET" \
-    "sink_dont_move=true" \
     "sink_output_properties='node.dont-fallback=true'" 2>/dev/null || true)"
 fi
 
