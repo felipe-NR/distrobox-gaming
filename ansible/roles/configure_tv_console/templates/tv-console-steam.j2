@@ -51,35 +51,41 @@ fi
 
 docker rm -f "$TV_CONTAINER" >/dev/null 2>&1 || true
 
-# Create a persistent virtual PipeWire sink (tv-console-hdmi) backed by a
-# pw-loopback pinned to the Hisense HDMI sink with node.dont-fallback=true.
+# Create a persistent virtual PipeWire sink (tv-console-hdmi) inside
+# pipewire-pulse backed by module-loopback pinned to the Hisense HDMI sink.
 # Why: when HDMI-A-2 switches SDR<->HDR, alsa_output.* briefly disappears and
 # recreates with a new PipeWire ID. Pinning games to the persistent virtual
-# sink prevents "Failed to initialize audio" in RDR2 while ensuring the
-# loopback waits for the Hisense sink instead of falling back to headphones.
+# sink prevents "Failed to initialize audio" in RDR2 while sink_dont_move=true
+# + node.dont-fallback=true keeps the loopback from falling back to headphones.
 TV_VIRTUAL_SINK="tv-console-hdmi"
-LOOPBACK_PID=""
+PULSE_ENV="PULSE_SERVER=unix:/run/user/$uid/pulse/native"
+MOD_NULL=""
+MOD_LOOP=""
+
+unload_stale_audio() {
+  local mod_id
+  while read -r mod_id; do
+    [[ -n $mod_id ]] && env "$PULSE_ENV" pactl unload-module "$mod_id" >/dev/null 2>&1 || true
+  done < <(env "$PULSE_ENV" pactl list short modules 2>/dev/null | grep "$TV_VIRTUAL_SINK" | awk '{print $1}')
+}
+
 cleanup_audio() {
-  if [[ -n $LOOPBACK_PID ]]; then
-    kill "$LOOPBACK_PID" 2>/dev/null || true
-    wait "$LOOPBACK_PID" 2>/dev/null || true
-  fi
+  [[ -n $MOD_LOOP ]] && env "$PULSE_ENV" pactl unload-module "$MOD_LOOP" >/dev/null 2>&1 || true
+  [[ -n $MOD_NULL ]] && env "$PULSE_ENV" pactl unload-module "$MOD_NULL" >/dev/null 2>&1 || true
 }
 trap cleanup_audio EXIT INT TERM
 
-XDG_RUNTIME_DIR="/run/user/$uid" pw-loopback \
-  --name "tv-console-audio" \
-  --capture-props="node.name=\"$TV_VIRTUAL_SINK\" media.class=Audio/Sink node.description=\"TV Console HDMI (Hisense)\" priority.session=0" \
-  --playback-props="node.name=\"${TV_VIRTUAL_SINK}-out\" target.object=\"$PULSE_SINK_TARGET\" node.dont-fallback=true" \
-  >/dev/null 2>&1 &
-LOOPBACK_PID=$!
-
-for _ in $(seq 1 20); do
-  if XDG_RUNTIME_DIR="/run/user/$uid" pactl list short sinks 2>/dev/null | awk '{print $2}' | grep -qx "$TV_VIRTUAL_SINK"; then
-    break
-  fi
-  sleep 0.1
-done
+unload_stale_audio
+MOD_NULL="$(env "$PULSE_ENV" pactl load-module module-null-sink \
+  "sink_name=$TV_VIRTUAL_SINK" \
+  "sink_properties='device.description=TV_Console_HDMI priority.session=0'" 2>/dev/null || true)"
+if [[ -n $MOD_NULL ]]; then
+  MOD_LOOP="$(env "$PULSE_ENV" pactl load-module module-loopback \
+    "source=${TV_VIRTUAL_SINK}.monitor" \
+    "sink=$PULSE_SINK_TARGET" \
+    "sink_dont_move=true" \
+    "sink_output_properties='node.dont-fallback=true'" 2>/dev/null || true)"
+fi
 
 args=(
   --rm
