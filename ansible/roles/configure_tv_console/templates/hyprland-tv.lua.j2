@@ -3,15 +3,16 @@
 -- import-environment, so seat0's HYPRLAND_INSTANCE_SIGNATURE, WAYLAND_DISPLAY,
 -- and tibia-mouse-hotkeys IPC remain completely untouched.
 
--- Keep the TV output in 10-bit sRGB and switch to HDR automatically when a
--- fullscreen game presents a real HDR10 swapchain (same proven path as seat0).
+-- Keep the dedicated TV console output in 10-bit HDR so Steam Big Picture and
+-- HDR games share a single HDR10 output mode without triggering a live
+-- SDR->HDR modeset (and 3-second nvidia-drm Flip event timeout) mid-launch.
 hl.monitor({
   output = "{{ dg_tv_console_tv_output }}",
   mode = "{{ dg_tv_console_tv_mode }}",
   position = "0x0",
   scale = {{ dg_tv_console_tv_scale }},
   bitdepth = {{ dg_tv_console_tv_bitdepth }},
-  cm = "srgb",
+  cm = "hdr",
 })
 
 hl.config({
