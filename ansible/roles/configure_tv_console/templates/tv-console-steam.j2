@@ -51,6 +51,36 @@ fi
 
 docker rm -f "$TV_CONTAINER" >/dev/null 2>&1 || true
 
+# Create a persistent virtual PipeWire sink (tv-console-hdmi) backed by a
+# pw-loopback pinned to the Hisense HDMI sink with node.dont-fallback=true.
+# Why: when HDMI-A-2 switches SDR<->HDR, alsa_output.* briefly disappears and
+# recreates with a new PipeWire ID. Pinning games to the persistent virtual
+# sink prevents "Failed to initialize audio" in RDR2 while ensuring the
+# loopback waits for the Hisense sink instead of falling back to headphones.
+TV_VIRTUAL_SINK="tv-console-hdmi"
+LOOPBACK_PID=""
+cleanup_audio() {
+  if [[ -n $LOOPBACK_PID ]]; then
+    kill "$LOOPBACK_PID" 2>/dev/null || true
+    wait "$LOOPBACK_PID" 2>/dev/null || true
+  fi
+}
+trap cleanup_audio EXIT INT TERM
+
+XDG_RUNTIME_DIR="/run/user/$uid" pw-loopback \
+  --name "tv-console-audio" \
+  --capture-props="node.name=\"$TV_VIRTUAL_SINK\" media.class=Audio/Sink node.description=\"TV Console HDMI (Hisense)\" priority.session=0" \
+  --playback-props="node.name=\"${TV_VIRTUAL_SINK}-out\" target.object=\"$PULSE_SINK_TARGET\" node.dont-fallback=true" \
+  >/dev/null 2>&1 &
+LOOPBACK_PID=$!
+
+for _ in $(seq 1 20); do
+  if XDG_RUNTIME_DIR="/run/user/$uid" pactl list short sinks 2>/dev/null | awk '{print $2}' | grep -qx "$TV_VIRTUAL_SINK"; then
+    break
+  fi
+  sleep 0.1
+done
+
 args=(
   --rm
   --name "$TV_CONTAINER"
@@ -80,9 +110,8 @@ args=(
   --env "XDG_SESSION_TYPE=wayland"
   --env "XDG_BACKEND=wayland"
   --env "PULSE_SERVER=unix:/run/user/$uid/pulse/native"
-  --env "PULSE_SINK=$PULSE_SINK_TARGET"
-  --env "PULSE_PROP=node.dont-fallback=true"
-  --env "PIPEWIRE_PROPS={ target.object = \"$PULSE_SINK_TARGET\" node.dont-fallback = true }"
+  --env "PULSE_SINK=$TV_VIRTUAL_SINK"
+  --env "PIPEWIRE_PROPS={ target.object = \"$TV_VIRTUAL_SINK\" }"
   --env "LANG=en_US.UTF-8"
   --entrypoint /bin/sh
 )
@@ -114,4 +143,4 @@ if [[ -L /etc/localtime ]]; then
   fi
 fi
 
-exec docker run "${args[@]}" "$image" -c "exec \"$BOX_HOME/bin/steam-launch\" -gamepadui"
+docker run "${args[@]}" "$image" -c "exec \"$BOX_HOME/bin/steam-launch\" -gamepadui"
